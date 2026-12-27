@@ -6,3 +6,5 @@
 -[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText] : failed - No blind paste
 -[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard] : failed - Unexpected Cmd+V
 -[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting] : failed - Return did not end recording
+-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationTypesUnicodeAfterRejectedWrite] : XCTAssertNotEqual failed: ("copiedToClipboard") is equal to ("copiedToClipboard")
+-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationTypesUnicodeAfterRejectedWrite] : XCTAssertEqual failed: ("insertedViaKeyboard") is not equal to ("copiedToClipboard")

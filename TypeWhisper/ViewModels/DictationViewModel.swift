@@ -4009,7 +4009,7 @@ final class DictationViewModel: ObservableObject {
                                 insertionIsVerifiable = false
                             } else if let insertionResult {
                                 switch insertionResult {
-                                case .insertedViaAccessibility, .pasted(.verified):
+                                case .insertedViaAccessibility, .insertedViaKeyboard, .pasted(.verified):
                                     insertionIsVerifiable = true
                                 case .pasted(.unverified), .pasted(.notAwaited), .copiedToClipboard:
                                     insertionIsVerifiable = false

@@ -273,6 +273,7 @@ final class TextInsertionService {
 #endif
     var frontmostApplicationControlOverride: (() -> FrontmostApplicationControl)?
     var pasteboardProvider: () -> NSPasteboard = { .general }
+    var unicodeEventPosterOverride: ((CGEvent, pid_t) -> Void)?
     var focusedTextElementOverride: (() -> AXUIElement?)?
     /// Whether the app behind a nil `focusedTextElementOverride` hides its focused element.
     var focusedElementHiddenOverride: (() -> Bool)?
@@ -389,6 +390,7 @@ final class TextInsertionService {
 
     enum InsertionResult: Equatable {
         case insertedViaAccessibility
+        case insertedViaKeyboard
         case pasted(verification: PasteVerification)
         /// The text was left on the clipboard for a manual paste because the app may not post
         /// keyboard events.
@@ -996,7 +998,7 @@ final class TextInsertionService {
             return InsertionTiming(insertedUptimeNanoseconds: insertedUptime, verifiedUptimeNanoseconds: nil)
         }
         logger.info(
-            "AX insertion left the focused field unchanged after \(elapsedMilliseconds(), privacy: .public)ms; pasting instead: writeSucceeded=\(writeSucceeded, privacy: .public)"
+            "AX insertion left the focused field unchanged after \(elapsedMilliseconds(), privacy: .public)ms: writeSucceeded=\(writeSucceeded, privacy: .public)"
         )
         // Only a full check of a readable field shows that the app ignored the write. A
         // cancelled check may have stopped before a late write showed up.
@@ -2000,6 +2002,10 @@ final class TextInsertionService {
                 lastInsertionTiming = accessibilityInsertionTiming
                 return .insertedViaAccessibility
             }
+            if directOrCopy, try await typeUnicode(text, into: focusedElement) {
+                restoreClipboardIfNeeded(deferredClipboardRestore)
+                return .insertedViaKeyboard
+            }
         }
 
         // A cancelled insertion must not paste text its AX write may have inserted already.
@@ -2274,6 +2280,53 @@ final class TextInsertionService {
     nonisolated static let simulatedReturnEventMarker: Int64 = 0x545752455455524E
     /// Marks the synthetic Cmd+V and Cmd+C so the hotkey handling lets them pass.
     nonisolated static let simulatedClipboardShortcutEventMarker: Int64 = 0x5457434C49504244
+
+    private func typeUnicode(_ text: String, into element: AXUIElement) async throws -> Bool {
+        let reads = fieldReadsWithOverrides
+        guard !text.isEmpty, text.allSatisfy({ $0.utf16.count <= 20 }),
+               text.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil,
+              !isSecureTextElement(element), !IsSecureEventInputEnabled(),
+              let role = reads.role(element), Self.liveFieldTextRoles.contains(role),
+              reads.valueSettable(element) == true || reads.selectedTextSettable(element) == true,
+              let pid = liveFieldProcessIdentifier(for: element),
+              let before = captureFocusedTextState(for: element)?.value,
+              let source = CGEventSource(stateID: .privateState) else { return false }
+
+        for character in text {
+            try Task.checkCancellation()
+            guard liveFieldApplicationMetadata(for: pid) != nil,
+                  getFocusedTextElement() == element, !IsSecureEventInputEnabled() else { return false }
+            let units = Array(String(character).utf16)
+            guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else { return false }
+            for event in [down, up] {
+                event.flags = []
+                event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+                if let unicodeEventPosterOverride {
+                    unicodeEventPosterOverride(event, pid)
+                } else {
+                    event.postToPid(pid)
+                }
+            }
+            // Pace key pairs so terminal input queues can drain.
+            try await Task.sleep(for: .milliseconds(6))
+        }
+        // iTerm2 pads wide characters with NUL and wraps long lines in AXValue.
+        func matches(in value: String) -> Int {
+            Self.occurrences(of: text, in: value.filter { $0 != "\0" && !$0.isNewline })
+        }
+        let attempts = max(0, accessibilityInsertionVerificationAttempts)
+        for attempt in 0...attempts {
+            if let after = captureFocusedTextState(for: element)?.value, after != before {
+                let (old, new) = Self.textsFromFirstDifference(before, after)
+                if matches(in: new) > matches(in: old) { return true }
+            }
+            if attempt < attempts {
+                try await Task.sleep(for: accessibilityInsertionVerificationPollingDelay)
+            }
+        }
+        return false
+    }
 
     func simulateReturn() {
         if let returnSimulatorOverride {
