@@ -12,3 +12,4 @@ Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandT
 Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide]' passed (0.002 seconds).
 Test Case '-[TypeWhisperTests.LivePreviewEngineResolutionTests testTermFTDoesNotSendDictationToSeparatePreviewEngine]' passed (0.000 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording]' passed (0.087 seconds).
+Test Case '-[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.000 seconds).

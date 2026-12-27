@@ -888,6 +888,7 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
 #else
     var accessibilityTrustedProvider: () -> Bool = { AXIsProcessTrusted() }
 #endif
+    var canObserveCommandChords: () -> Bool = { CGPreflightListenEventAccess() }
     var secureInputEnabledProvider: () -> Bool = { IsSecureEventInputEnabled() }
 
     nonisolated enum EventTapSuppressionState: Sendable {
@@ -2533,7 +2534,8 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
         // A compatibility monitor can deliver a delayed copy of the same physical event.
         if let last = state.lastCommandEvent, event.timestamp <= last { return false }
         state.lastCommandEvent = event.timestamp
-        guard event.keyCode == keyCode,
+        // Without key-down access the modifier events of Cmd+C and Cmd+V look like two taps.
+        guard event.keyCode == keyCode, canObserveCommandChords(), !secureInputEnabledProvider(),
               event.modifierFlags.isDisjoint(with: [.control, .option, .shift, .function]),
               Self.modifierKeyCodes(from: event.modifierFlags).isSubset(of: [keyCode]) else {
             state.lastDownTimestamp = nil

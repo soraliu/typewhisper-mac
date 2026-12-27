@@ -26620,6 +26620,8 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
     @MainActor
     func testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide() throws {
         let service = HotkeyService()
+        service.secureInputEnabledProvider = { false }
+        service.canObserveCommandChords = { true }
         service.suspendMonitoring()
         let left: UInt16 = 0x37
         let right: UInt16 = 0x36
@@ -26666,6 +26668,8 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
     @MainActor
     func testDoubleCommandToggleRejectsHoldsAndExpiredPairs() throws {
         let service = HotkeyService()
+        service.secureInputEnabledProvider = { false }
+        service.canObserveCommandChords = { true }
         service.suspendMonitoring()
         let hotkey = UnifiedHotkey(keyCode: 0x37, modifierFlags: 0, isFn: false, isDoubleTap: true)
         service.setHotkeyForTesting(hotkey, for: .toggle)
@@ -26682,6 +26686,11 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
             }
         }
 
+        service.canObserveCommandChords = { false }
+        try tap(at: 0.1)
+        try tap(at: 0.3)
+        XCTAssertEqual(starts, 0)
+        service.canObserveCommandChords = { true }
         try tap(at: 1, duration: 1)
         try tap(at: 2.1)
         try tap(at: 2.2, duration: 1)
