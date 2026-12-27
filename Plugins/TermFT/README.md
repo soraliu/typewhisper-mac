@@ -41,7 +41,7 @@ Select TermFT and `termft-1.7b` in TypeWhisper. The plugin settings show **Ready
 
 ## Dictation
 
-Allow microphone, Local Network and Input Monitoring for Dev in macOS Privacy & Security. For automatic insertion, grant Accessibility. On macOS 27.3 use System & App Protection Override and choose the intended apps, such as TextEdit. Restart Dev after changing permissions. If access is missing or focus moves to an unapproved app, the host can copy the transcript for manual paste, replacing the clipboard. Assign double left Command and double right Command separately to Toggle. Both taps and the gap must each be under 400 ms. Recording toggles on the second release. Double Command is inactive when macOS withholds key events, including during Secure Input, because copy and paste can otherwise look like two taps. Press Esc once to discard with instant cancellation enabled.
+Allow microphone and Local Network for Dev. On macOS 27.3, choose the apps TypeWhisper can control under System & App Protection Override. TermFT uses the standard TypeWhisper shortcut, cancellation and insertion settings. With clipboard preservation enabled, the host can temporarily use the clipboard to paste into terminals such as iTerm2, then restore it.
 
 Use the overlay indicator, clipboard preservation and automatic language. Leave preview, silence stop, automatic submission, post-processing, history, recovery audio, fallback transcription, credential sync and correction collection off. Select this Mac for API keys. TermFT streams even with the preview hidden. A failed stream reports an error. It does not retry with another engine.
 
@@ -58,10 +58,10 @@ plutil -replace CFBundleDevelopmentRegion -string "$(plutil -extract sourceLangu
 bash scripts/pr-preflight.sh
 ```
 
-Test left and right Command separately in a disposable TextEdit document. Check that holding Command, alternating sides, and copying and pasting do not start a recording. Check cancellation, clipboard preservation, one insertion per result and persistence after restarting. Disconnecting the server should show a failure and leave the document unchanged.
+Test your configured dictation shortcut in a disposable TextEdit document. Check cancellation, clipboard preservation, one insertion per result and persistence after restarting. Disconnecting the server should show a failure and leave the document unchanged.
 
 ## Update, recovery and removal
 
 After updating the app, quit it and rebuild the plugin against the matching checkout. Keep a copy of the previous bundle and app together until transcription works. Check macOS permissions again after signing. If setup fails, check that the plugin is enabled, the login Keychain is unlocked and both files are readable. For TLS errors check the origin, certificate validity, CA and subject alternative name. For HTTP errors check server availability and credentials. Retry after recovery. No alternate endpoint is used.
 
-To uninstall, quit Dev, move the dedicated Dev app to Trash, remove only `$support/Plugins/TermFT.bundle` and `$config`, remove the preference `plugin.com.soraliu.termft.enabled` from `com.typewhisper.mac.dev`, and delete only the service `com.typewhisper.mac.dev.apikey.com.soraliu.termft.api-key` in Keychain Access. Restore your previous engine and shortcuts if keeping Dev.
+To uninstall, quit Dev, move the dedicated Dev app to Trash, remove only `$support/Plugins/TermFT.bundle` and `$config`, remove the preference `plugin.com.soraliu.termft.enabled` from `com.typewhisper.mac.dev`, and delete only the service `com.typewhisper.mac.dev.apikey.com.soraliu.termft.api-key` in Keychain Access. Restore your previous engine if keeping Dev.
