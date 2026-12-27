@@ -7,7 +7,6 @@ struct DictationLatencyTrace: Sendable, Equatable {
     enum Insertion: String, Sendable {
         /// Set via Accessibility and verified by reading the field back.
         case accessibility
-        case keyboard
         /// Applied to the live-field transcript session, which verifies every mutation.
         case liveField = "live-field"
         /// Synthetic paste; see `PasteVerification` for whether it landed.
@@ -88,9 +87,6 @@ struct DictationLatencyTrace: Sendable, Equatable {
         insertionUptimeNanoseconds = timing.insertedUptimeNanoseconds
         let verifiedUptime = timing.verifiedUptimeNanoseconds ?? timing.insertedUptimeNanoseconds
         switch result {
-        case .insertedViaKeyboard:
-            insertion = .keyboard
-            verifiedInsertionUptimeNanoseconds = verifiedUptime
         case .insertedViaAccessibility:
             insertion = .accessibility
             verifiedInsertionUptimeNanoseconds = verifiedUptime

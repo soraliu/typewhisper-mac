@@ -8402,46 +8402,6 @@ final class TypeWhisperIntegrationTests: XCTestCase {
     }
 
     @MainActor
-    func testDirectDictationTypesUnicodeAfterRejectedWrite() async throws {
-        let service = TextInsertionService()
-        let board = NSPasteboard.withUniqueName()
-        defer { board.releaseGlobally() }
-        let count = board.changeCount
-        let element = AXUIElementCreateSystemWide()
-        service.accessibilityGrantedOverride = true
-        service.captureActiveAppOverride = { ("iTerm2", "com.googlecode.iterm2", nil) }
-        service.focusedTextElementOverride = { element }
-        service.liveFieldElementProcessIdentifierOverride = { _ in 42 }
-        service.liveFieldApplicationMetadataOverride = { _ in ("iTerm2", "com.googlecode.iterm2", nil) }
-        service.accessibilityRoleOverride = { _ in "AXTextArea" }
-        service.accessibilityValueSettableOverride = { _ in true }
-        service.pasteboardProvider = { board }
-        service.pasteSimulatorOverride = { XCTFail("Unexpected Cmd+V") }
-        var value = ""
-        service.focusedTextStateOverride = { _ in (value, nil, nil) }
-        service.insertTextAtOverride = { _, _ in false }
-        service.unicodeEventPosterOverride = { event, pid in
-            XCTAssertEqual(pid, 42)
-            if event.type == .keyDown { value += NSEvent(cgEvent: event)?.characters ?? "" }
-        }
-        let text = "你好 iTerm2 👋"
-        let result = try await service.insertText(text, directOrCopy: true)
-        XCTAssertEqual(result, .insertedViaKeyboard)
-        XCTAssertEqual(value, text)
-        XCTAssertEqual(board.changeCount, count)
-
-        let unsafe = try await service.insertText("echo test\n", directOrCopy: true)
-        XCTAssertEqual(unsafe, .copiedToClipboard)
-        XCTAssertEqual(value, text)
-
-        service.accessibilityInsertionVerificationAttempts = 0
-        service.unicodeEventPosterOverride = { _, _ in value = "unrelated terminal output" }
-        let missed = try await service.insertText(text, directOrCopy: true)
-        XCTAssertEqual(missed, .copiedToClipboard)
-        XCTAssertEqual(board.string(forType: .string), text)
-    }
-
-    @MainActor
     func testDirectDictationNeverStagesTextOnTheClipboard() async throws {
         let service = TextInsertionService()
         let board = NSPasteboard.withUniqueName()
@@ -8450,6 +8410,11 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         let changeCount = board.changeCount
         let element = AXUIElementCreateSystemWide()
         service.accessibilityGrantedOverride = true
+        service.usesAppProtectionOverride = true
+        service.frontmostApplicationControlOverride = {
+            XCTFail("Direct AX insertion must not preflight synthetic paste")
+            return .notAllowed(appName: "Test")
+        }
         service.captureActiveAppOverride = { ("iTerm2", "com.googlecode.iterm2", nil) }
         service.focusedTextElementOverride = { element }
         service.pasteboardProvider = { board }
@@ -8466,14 +8431,14 @@ final class TypeWhisperIntegrationTests: XCTestCase {
 
     @MainActor
     func testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText() async throws {
-        for missing in [true, false] {
+        for (missing, accepted) in [(true, false), (false, false), (false, true)] {
             let service = TextInsertionService()
             let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
             service.accessibilityGrantedOverride = true
             service.focusedTextElementOverride = { missing ? nil : AXUIElementCreateSystemWide() }
             service.focusedTextStateOverride = { _ in ("", nil, NSRange(location: 0, length: 0)) }
-            service.insertTextAtOverride = { _, _ in false }
+            service.insertTextAtOverride = { _, _ in accepted }
             service.pasteboardProvider = { board }
             service.pasteSimulatorOverride = { XCTFail("No blind paste") }
 

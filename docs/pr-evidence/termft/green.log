@@ -16,7 +16,12 @@ Test Case '-[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRej
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.007 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.004 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting]' passed (0.127 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationTypesUnicodeAfterRejectedWrite]' passed (0.166 seconds).
-Isolated iTerm2 transport probe, 6 ms key spacing, sample "你好 iTerm2 👋" (independent Swift process, not the dictation app):
-AX contains sample: true clipboard unchanged: true
-match=True receivedBytes=18 contains=True newline=False
+Accessibility-only revision:
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.163 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.098 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testInsertTextIntoAppTypeWhisperMayNotControlLeavesTextOnClipboard]' passed (0.015 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting]' passed (0.125 seconds).
+	 Executed 9 tests, with 0 failures (0 unexpected) in 1.891 (1.897) seconds
+Isolated iTerm2 probe (AX setter returned success but no text arrived):
+iTerm2 AXSelectedText: query=0 settable=false write=0
+match=False receivedBytes=0 contains=False newline=False
