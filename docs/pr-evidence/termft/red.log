@@ -3,3 +3,5 @@
 -[HostTests.PolicyTests testTermFTStopPolicy] : XCTAssertEqual failed: ("0.08") is not equal to ("0.04")
 -[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording] : XCTAssertEqual failed: ("completed") is not equal to ("failed")
 -[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs] : XCTAssertEqual failed: ("1") is not equal to ("0")
+-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText] : failed - No blind paste
+-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard] : failed - Unexpected Cmd+V

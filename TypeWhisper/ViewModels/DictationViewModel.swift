@@ -3927,7 +3927,8 @@ final class DictationViewModel: ObservableObject {
                             outputFormat: resolvedOutputFormat,
                             awaitPasteVerification: learningPreInsertionObservation != nil,
                             detectMissedTextField: true,
-                            deferMissedTextFieldDetection: true
+                            deferMissedTextFieldDetection: true,
+                            directOrCopy: recordingProviderId == StreamingHandler.termFTProviderID
                         )
                         deferredPasteVerification = textInsertionService.lastDeferredPasteVerification
                         if let insertionResult {
