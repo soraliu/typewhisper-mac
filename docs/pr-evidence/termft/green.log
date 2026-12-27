@@ -1,0 +1,14 @@
+PASS: live dictation manifest
+PASS: local configuration
+PASS: live frames, prompt, tail and final JSON
+PASS: multipart WAV
+PASS: cancel disconnects without committing audio
+PASS: cancelling finish disconnects the task
+PASS: redirects rejected
+PASS: wrong TLS identity fails explicitly
+Test Case '-[TypeWhisperTests.DictationShortSpeechTests testTermFTDeliveryInterval]' passed (0.000 seconds).
+Test Case '-[TypeWhisperTests.DictationShortSpeechTests testTermFTStopPolicy]' passed (0.001 seconds).
+Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.002 seconds).
+Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide]' passed (0.002 seconds).
+Test Case '-[TypeWhisperTests.LivePreviewEngineResolutionTests testTermFTDoesNotSendDictationToSeparatePreviewEngine]' passed (0.000 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording]' passed (0.087 seconds).

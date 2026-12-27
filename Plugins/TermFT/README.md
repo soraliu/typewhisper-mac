@@ -10,6 +10,15 @@ Use the direct-distribution Debug app built from this checkout, Xcode 26.4 and S
 app="$HOME/Applications/TypeWhisper-Dev.app"
 support="$HOME/Library/Application Support/TypeWhisper-Dev"
 config="$support/PluginData/com.soraliu.termft"
+bash scripts/seed_onnxruntime_artifacts.sh
+xcodebuild build -project TypeWhisper.xcodeproj -scheme TypeWhisper -configuration Debug \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/TermFTDev \
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+# On updates, first move the existing Dev app and plugin aside.
+test ! -e "$app" || exit 1
+ditto ".build/TermFTDev/Build/Products/Debug/TypeWhisper Dev.app" "$app"
+codesign --force --deep --sign - "$app"
+codesign --verify --strict --deep "$app"
 Plugins/TermFT/test.sh
 Plugins/TermFT/build.sh "$app"
 mkdir -p "$support/Plugins" "$config"
@@ -30,8 +39,29 @@ sops -d --extract '["api_key"]' "$secret_file" | TERMFT_IMPORT_KEY=1 "$app/Conte
 
 Select TermFT and `termft-1.7b` in TypeWhisper. The plugin settings show **Ready** when local settings and the Keychain entry are available. This does not test connectivity. Quit and reopen normally to reuse the key.
 
+## Dictation
+
+Allow microphone, Local Network and Input Monitoring for Dev in macOS Privacy & Security. For automatic insertion, grant Accessibility. On macOS 27.3 use System & App Protection Override and choose the intended apps, such as TextEdit. Restart Dev after changing permissions. If access is missing or focus moves to an unapproved app, the host can copy the transcript for manual paste, replacing the clipboard. Assign double left Command and double right Command separately to Toggle. Both taps and the gap must each be under 400 ms. Recording toggles on the second release. Press Esc once to discard with instant cancellation enabled.
+
+Use the overlay indicator, clipboard preservation and automatic language. Leave preview, silence stop, automatic submission, post-processing, history, recovery audio, fallback transcription, credential sync and correction collection off. Select this Mac for API keys. TermFT streams even with the preview hidden. A failed stream reports an error. It does not retry with another engine.
+
+## Verification
+
+Run `scripts/pr-preflight.sh` and the host tests in the main README. On Swift 6.3 the CLI package build may copy the GigaAM string catalog without generating localized resources. If the GigaAM localization test reports a missing development language or localization, compile its source catalog into the SwiftPM build directory and rerun preflight.
+
+```bash
+bundle=TypeWhisperPluginSDK/.build/debug/TypeWhisperPluginSDK_GigaAMPlugin.bundle
+catalog=TypeWhisperPluginSDK/Plugins/GigaAMPlugin/Localizable.xcstrings
+xcrun xcstringstool compile "$catalog" -o "$bundle"
+test -e "$bundle/Info.plist" || plutil -create xml1 "$bundle/Info.plist"
+plutil -replace CFBundleDevelopmentRegion -string "$(plutil -extract sourceLanguage raw "$catalog")" "$bundle/Info.plist"
+bash scripts/pr-preflight.sh
+```
+
+Test left and right Command separately in a disposable TextEdit document. Check that holding Command, alternating sides, and copying and pasting do not start a recording. Check cancellation, clipboard preservation, one insertion per result and persistence after restarting. Disconnecting the server should show a failure and leave the document unchanged.
+
 ## Update, recovery and removal
 
 After updating the app, quit it and rebuild the plugin against the matching checkout. Keep a copy of the previous bundle and app together until transcription works. Check macOS permissions again after signing. If setup fails, check that the plugin is enabled, the login Keychain is unlocked and both files are readable. For TLS errors check the origin, certificate validity, CA and subject alternative name. For HTTP errors check server availability and credentials. Retry after recovery. No alternate endpoint is used.
 
-To uninstall, quit Dev, remove only `$support/Plugins/TermFT.bundle` and `$config`, remove the preference `plugin.com.soraliu.termft.enabled` from `com.typewhisper.mac.dev`, and delete only the service `com.typewhisper.mac.dev.apikey.com.soraliu.termft.api-key` in Keychain Access. Restore your previous engine and shortcuts if keeping Dev.
+To uninstall, quit Dev, move the dedicated Dev app to Trash, remove only `$support/Plugins/TermFT.bundle` and `$config`, remove the preference `plugin.com.soraliu.termft.enabled` from `com.typewhisper.mac.dev`, and delete only the service `com.typewhisper.mac.dev.apikey.com.soraliu.termft.api-key` in Keychain Access. Restore your previous engine and shortcuts if keeping Dev.

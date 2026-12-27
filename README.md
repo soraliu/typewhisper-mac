@@ -1054,6 +1054,8 @@ TypeWhisper supports plugins for adding custom LLM providers, transcription engi
 
 Bundled engines and integrations (WhisperKit, Parakeet, SpeechAnalyzer, Granite, Qwen3, Voxtral, Supertonic, Groq, OpenAI, xAI/Grok, OpenAI Compatible, Gemini, Linear, Webhook, and more) are implemented as plugins and serve as reference implementations.
 
+For LAN dictation in this fork, see [TermFT setup and recovery](Plugins/TermFT/README.md).
+
 See [TypeWhisperPluginSDK/Plugins/README.md](TypeWhisperPluginSDK/Plugins/README.md) for the full plugin development guide, including the event bus, host services API, and manifest format.
 
 ## Architecture
