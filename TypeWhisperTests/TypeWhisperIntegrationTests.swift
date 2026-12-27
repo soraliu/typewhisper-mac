@@ -1018,7 +1018,7 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         static var pluginId: String { "com.typewhisper.mock.live-dictation" }
         static var pluginName: String { "Mock Live Dictation" }
 
-        var providerId: String { "mock-live-dictation" }
+        var providerId = "mock-live-dictation"
         var providerDisplayName: String { "Mock Live Dictation" }
         var isConfigured: Bool { true }
         var transcriptionModels: [PluginModelInfo] { [PluginModelInfo(id: "live", displayName: "Live")] }
@@ -10896,6 +10896,16 @@ final class TypeWhisperIntegrationTests: XCTestCase {
 
     @MainActor
     func testHiddenLiveSessionFinalizationFailureTranscribesFullRecording() async throws {
+        try await checkHiddenLiveFailure(providerId: "mock-live-dictation", expectBatch: true)
+    }
+
+    @MainActor
+    func testTermFTLiveSessionFailureDoesNotRetryRecording() async throws {
+        try await checkHiddenLiveFailure(providerId: "termft", expectBatch: false)
+    }
+
+    @MainActor
+    private func checkHiddenLiveFailure(providerId: String, expectBatch: Bool) async throws {
         let appSupportDirectory = try TestSupport.makeTemporaryDirectory()
         var dictationContext: DictationContext?
         defer {
@@ -10906,6 +10916,7 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         dictationContext = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
         let context = try XCTUnwrap(dictationContext)
         let livePlugin = MockLiveDictationPlugin()
+        livePlugin.providerId = providerId
         livePlugin.failsFinalization = true
         PluginManager.shared.loadedPlugins.append(LoadedPlugin(
             manifest: PluginManifest(
@@ -10951,8 +10962,16 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         await Self.waitForDictationSessionToFinish(context.dictationViewModel, id: sessionID)
 
         let session = try XCTUnwrap(context.dictationViewModel.apiDictationSession(id: sessionID))
-        XCTAssertEqual(session.status, .completed)
-        XCTAssertEqual(session.transcription?.rawText, "batch")
+        if expectBatch {
+            XCTAssertEqual(session.status, .completed)
+            XCTAssertEqual(session.transcription?.rawText, "batch")
+        } else {
+            XCTAssertEqual(session.status, .failed)
+            XCTAssertTrue(session.error?.contains("TermFT") == true)
+            XCTAssertNil(session.transcription)
+            XCTAssertTrue(livePlugin.lastBatchTranscriptionSamples.isEmpty)
+            XCTAssertEqual(livePlugin.liveSessionCancelCount, 1)
+        }
     }
 
     @MainActor
