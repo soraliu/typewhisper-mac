@@ -264,10 +264,14 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
     var onCancelPressed: (() -> Void)?
     var onSubmitDictationPressed: ((UUID) -> Void)?
     // Capture the recording identity before dispatching from the event tap.
-    private let submitOnEnterSession = OSAllocatedUnfairLock<UUID?>(initialState: nil)
+    private let enterSession = OSAllocatedUnfairLock<(id: UUID?, stopOnly: Bool)>(initialState: (nil, false))
     var submitOnEnterSessionID: UUID? {
-        get { submitOnEnterSession.withLock { $0 } }
-        set { submitOnEnterSession.withLock { $0 = newValue } }
+        get { enterSession.withLock { $0.id } }
+        set { setEnterSession(newValue, stopOnly: false) }
+    }
+
+    func setEnterSession(_ id: UUID?, stopOnly: Bool) {
+        enterSession.withLock { $0 = (id, stopOnly) }
     }
     // Accessed by the event tap and NSEvent monitors on the main run loop.
     private var suppressedSubmitKeyCodes: Set<UInt16> = []
@@ -2290,11 +2294,20 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
             }
             if canSuppressSubmit, event.type == .keyDown {
                 if suppressedSubmitKeyCodes.contains(event.keyCode) { return true }
-                if let sessionID = submitOnEnterSessionID, !event.isARepeat, !matchesConfiguredHotkey(event) {
+                let (sessionID, stopOnly) = enterSession.withLock { $0 }
+                if let sessionID, !event.isARepeat,
+                   !stopOnly || event.modifierFlags.isDisjoint(with: [.command, .option, .shift, .control, .function]),
+                   !matchesConfiguredHotkey(event) {
                     suppressedSubmitKeyCodes.insert(event.keyCode)
                     // Consume before the extra-key interruption check for push-to-talk.
                     performHotkeyAction(source: source) { [weak self] in
-                        self?.onSubmitDictationPressed?(sessionID)
+                        if stopOnly {
+                            guard let self, self.submitOnEnterSessionID == sessionID else { return }
+                            self.cancelDictation()
+                            self.onDictationStop?()
+                        } else {
+                            self?.onSubmitDictationPressed?(sessionID)
+                        }
                     }
                     return true
                 }

@@ -5,3 +5,4 @@
 -[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs] : XCTAssertEqual failed: ("1") is not equal to ("0")
 -[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText] : failed - No blind paste
 -[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard] : failed - Unexpected Cmd+V
+-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting] : failed - Return did not end recording
