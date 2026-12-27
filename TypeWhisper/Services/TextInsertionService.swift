@@ -1921,8 +1921,7 @@ final class TextInsertionService {
         deferredClipboardRestore: DeferredClipboardRestore? = nil,
         awaitPasteVerification: Bool = false,
         detectMissedTextField: Bool = false,
-        deferMissedTextFieldDetection: Bool = false,
-        directOrCopy: Bool = false
+        deferMissedTextFieldDetection: Bool = false
     ) async throws -> InsertionResult {
         lastInsertionTiming = nil
         lastDeferredPasteVerification = nil
@@ -1943,9 +1942,9 @@ final class TextInsertionService {
                 deferredClipboardRestore: deferredClipboardRestore
             )
         }
-        // Direct dictation uses the focused AX element itself and never posts a paste shortcut.
-        // Keep the per-app paste check for other insertion paths (#2054).
-        if !directOrCopy, case .notAllowed(let appName) = frontmostApplicationControl() {
+        // macOS 27.3 drops a Cmd+V into an app TypeWhisper may not control, and refuses the
+        // Accessibility write there too, so the text stays on the clipboard instead (#2054).
+        if case .notAllowed(let appName) = frontmostApplicationControl() {
             try Task.checkCancellation()
             logger.info("insertText copied text for manual paste: TypeWhisper may not control the frontmost app")
             Self.lastUncontrollableApplicationName = appName
@@ -1977,10 +1976,10 @@ final class TextInsertionService {
         defer {
             if holdsAccessibilityVerification { isVerifyingAccessibilityInsertion = false }
         }
-        if directOrCopy || (preserveClipboard && !requiresPasteboardInsertion && !prefersSyntheticPaste),
+        if preserveClipboard, !requiresPasteboardInsertion, !prefersSyntheticPaste,
            let focusedElement = getFocusedTextElement(),
            !isHiddenTextInputProxy(focusedElement),
-           directOrCopy || !processIgnoresAccessibilityInsertion(focusedElement, bundleIdentifier: bundleId) {
+           !processIgnoresAccessibilityInsertion(focusedElement, bundleIdentifier: bundleId) {
             isVerifyingAccessibilityInsertion = true
             holdsAccessibilityVerification = true
             if let accessibilityInsertionTiming = await insertTextAtAndVerifyChange(
@@ -2004,13 +2003,6 @@ final class TextInsertionService {
 
         // A cancelled insertion must not paste text its AX write may have inserted already.
         try Task.checkCancellation()
-        if directOrCopy {
-            return copyTextForManualPaste(
-                text,
-                outputFormat: outputFormat,
-                deferredClipboardRestore: deferredClipboardRestore
-            )
-        }
 
         let pasteboard = pasteboardProvider()
         // Resolve an earlier restore before touching the clipboard so this insertion never

@@ -8,20 +8,19 @@ PASS: redirects rejected
 PASS: wrong TLS identity fails explicitly
 Test Case '-[TypeWhisperTests.DictationShortSpeechTests testTermFTDeliveryInterval]' passed (0.000 seconds).
 Test Case '-[TypeWhisperTests.DictationShortSpeechTests testTermFTStopPolicy]' passed (0.001 seconds).
-Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.002 seconds).
-Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide]' passed (0.002 seconds).
 Test Case '-[TypeWhisperTests.LivePreviewEngineResolutionTests testTermFTDoesNotSendDictationToSeparatePreviewEngine]' passed (0.000 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording]' passed (0.087 seconds).
-Test Case '-[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.000 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.007 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.004 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting]' passed (0.127 seconds).
-Accessibility-only revision:
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.163 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.098 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testInsertTextIntoAppTypeWhisperMayNotControlLeavesTextOnClipboard]' passed (0.015 seconds).
-Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting]' passed (0.125 seconds).
-	 Executed 9 tests, with 0 failures (0 unexpected) in 1.891 (1.897) seconds
-Isolated iTerm2 probe (AX setter returned success but no text arrived):
-iTerm2 AXSelectedText: query=0 settable=false write=0
-match=False receivedBytes=0 contains=False newline=False
+Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testMonitorFallbackToggleFnStillWorksOnRelease]' passed (0.001 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testHandleCancelHotkey_firstEscapeDuringRecordingShowsWarningWithoutCancelling]' passed (0.085 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testHandleCancelHotkey_secondEscapeDuringRecordingCancels]' passed (0.085 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testHiddenLiveSessionFinalizationFailureTranscribesFullRecording]' passed (0.185 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testInsertTextIntoAppTypeWhisperMayNotControlLeavesTextOnClipboard]' passed (0.022 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testInsertTextWithoutAccessibilityLeavesTextOnClipboard]' passed (0.030 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testPhysicalSubmitSurvivesWorkflowChangeBeforeCallbackDelivery]' passed (0.202 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testPreserveClipboardAvoidsPasteboardWhenAccessibilityInsertionChangesNilValue]' passed (0.012 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testPreserveClipboardFallsBackToPasteboardWhenVerifiedAccessibilityInsertionFails]' passed (1.027 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording]' passed (0.154 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTUsesHostShortcutsAndTerminalPaste]' passed (0.124 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTerminalBundleForcesSyntheticPasteInsteadOfDirectAccessibilityInsertion]' passed (0.108 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTerminalRestoresClipboardOnceItShowsThePastedText]' passed (0.133 seconds).
+	 Executed 13 tests, with 0 failures (0 unexpected) in 2.168 (2.175) seconds

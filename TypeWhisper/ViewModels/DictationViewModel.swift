@@ -3108,14 +3108,7 @@ final class DictationViewModel: ObservableObject {
         matchedWorkflow?.output.targetActionPluginId
     }
 
-    private var stopsOnEnter: Bool {
-        WorkflowAutoEnterMode.duringDictation.isAvailable
-            && (effectiveEngineOverrideId ?? modelManager.selectedProviderId) == StreamingHandler.termFTProviderID
-    }
-
     private var effectiveAutoEnterMode: WorkflowAutoEnterMode {
-        // Reuse the protected Return capture without requesting an Enter after insertion.
-        if stopsOnEnter { return .duringDictation }
         let mode = matchedWorkflow?.output.autoEnterMode ?? .never
         return mode.isAvailable ? mode : .never
     }
@@ -3128,8 +3121,8 @@ final class DictationViewModel: ObservableObject {
     }
 
     private func updateSubmitOnEnterAvailability() {
-        let captureEnter = state == .recording && effectiveAutoEnterMode == .duringDictation
-        hotkeyService.setEnterSession(captureEnter ? activeDictationSessionID : nil, stopOnly: captureEnter && stopsOnEnter)
+        hotkeyService.submitOnEnterSessionID = state == .recording && effectiveAutoEnterMode == .duringDictation
+            ? activeDictationSessionID : nil
         submitAvailabilityMonitor?.cancel()
         submitAvailabilityMonitor = nil
         guard let sessionID = hotkeyService.submitOnEnterSessionID else { return }
@@ -3934,8 +3927,7 @@ final class DictationViewModel: ObservableObject {
                             outputFormat: resolvedOutputFormat,
                             awaitPasteVerification: learningPreInsertionObservation != nil,
                             detectMissedTextField: true,
-                            deferMissedTextFieldDetection: true,
-                            directOrCopy: recordingProviderId == StreamingHandler.termFTProviderID
+                            deferMissedTextFieldDetection: true
                         )
                         deferredPasteVerification = textInsertionService.lastDeferredPasteVerification
                         if let insertionResult {

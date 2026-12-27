@@ -1,9 +1,7 @@
--[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide] : XCTAssertFalse failed
 -[HostTests.PolicyTests testTermFTDeliveryInterval] : XCTAssertEqual failed: ("0.35 seconds") is not equal to ("0.02 seconds")
 -[HostTests.PolicyTests testTermFTStopPolicy] : XCTAssertEqual failed: ("0.08") is not equal to ("0.04")
 -[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording] : XCTAssertEqual failed: ("completed") is not equal to ("failed")
--[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs] : XCTAssertEqual failed: ("1") is not equal to ("0")
--[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText] : failed - No blind paste
--[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard] : failed - Unexpected Cmd+V
--[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting] : failed - Return did not end recording
--[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard] : failed - Direct AX insertion must not preflight synthetic paste
+-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTUsesHostShortcutsAndTerminalPaste] : XCTAssertNil failed: <active session UUID>
+-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTUsesHostShortcutsAndTerminalPaste] : failed - TermFT must use the host terminal paste path
+-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTUsesHostShortcutsAndTerminalPaste] : XCTAssertEqual failed: ("[]") is not equal to ("["live"]")
+-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTUsesHostShortcutsAndTerminalPaste] : XCTAssertEqual failed: ("Optional("live")") is not equal to ("Optional("Original")")

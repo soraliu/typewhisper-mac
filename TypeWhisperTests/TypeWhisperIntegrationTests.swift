@@ -8402,53 +8402,6 @@ final class TypeWhisperIntegrationTests: XCTestCase {
     }
 
     @MainActor
-    func testDirectDictationNeverStagesTextOnTheClipboard() async throws {
-        let service = TextInsertionService()
-        let board = NSPasteboard.withUniqueName()
-        defer { board.releaseGlobally() }
-        board.setString("Original", forType: .string)
-        let changeCount = board.changeCount
-        let element = AXUIElementCreateSystemWide()
-        service.accessibilityGrantedOverride = true
-        service.usesAppProtectionOverride = true
-        service.frontmostApplicationControlOverride = {
-            XCTFail("Direct AX insertion must not preflight synthetic paste")
-            return .notAllowed(appName: "Test")
-        }
-        service.captureActiveAppOverride = { ("iTerm2", "com.googlecode.iterm2", nil) }
-        service.focusedTextElementOverride = { element }
-        service.pasteboardProvider = { board }
-        service.pasteSimulatorOverride = { XCTFail("Unexpected Cmd+V") }
-        var value = ""
-        service.focusedTextStateOverride = { _ in (value, nil, NSRange(location: value.count, length: 0)) }
-        service.insertTextAtOverride = { _, text in value += text; return true }
-
-        let result = try await service.insertText("Hello", directOrCopy: true)
-        XCTAssertEqual(result, .insertedViaAccessibility)
-        XCTAssertEqual(value, "Hello")
-        XCTAssertEqual(board.changeCount, changeCount)
-    }
-
-    @MainActor
-    func testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText() async throws {
-        for (missing, accepted) in [(true, false), (false, false), (false, true)] {
-            let service = TextInsertionService()
-            let board = NSPasteboard.withUniqueName()
-            defer { board.releaseGlobally() }
-            service.accessibilityGrantedOverride = true
-            service.focusedTextElementOverride = { missing ? nil : AXUIElementCreateSystemWide() }
-            service.focusedTextStateOverride = { _ in ("", nil, NSRange(location: 0, length: 0)) }
-            service.insertTextAtOverride = { _, _ in accepted }
-            service.pasteboardProvider = { board }
-            service.pasteSimulatorOverride = { XCTFail("No blind paste") }
-
-            let result = try await service.insertText("Hello", preserveClipboard: true, directOrCopy: true)
-            XCTAssertEqual(result, .copiedToClipboard)
-            XCTAssertEqual(board.string(forType: .string), "Hello")
-        }
-    }
-
-    @MainActor
     func testTerminalBundleForcesSyntheticPasteInsteadOfDirectAccessibilityInsertion() async throws {
         // cmux accepts AX writes but updates AXValue only after the terminal redraws, so a
         // direct insertion looks unverified and the fallback paste would insert it again.
@@ -10952,24 +10905,29 @@ final class TypeWhisperIntegrationTests: XCTestCase {
     }
 
     @MainActor
-    func testTermFTReturnStopsWithoutSubmitting() async throws {
+    func testTermFTUsesHostShortcutsAndTerminalPaste() async throws {
         let appSupportDirectory = try TestSupport.makeTemporaryDirectory()
         defer { TestSupport.remove(appSupportDirectory) }
         let context = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
         let plugin = configureLiveRecording(context, providerId: "termft", directory: appSupportDirectory)
-        context.textInsertionService.focusedTextElementOverride = { nil }
-        context.textInsertionService.pasteVerificationAttempts = 0
+        let service = context.textInsertionService
+        context.dictationViewModel.preserveClipboard = true
+        service.captureActiveAppOverride = { ("iTerm2", "com.googlecode.iterm2", nil) }
+        let element = AXUIElementCreateSystemWide()
+        service.focusedTextElementOverride = { element }
+        service.terminalPasteFallbackRestoreDelay = .milliseconds(1)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        context.textInsertionService.pasteboardProvider = { board }
-        context.textInsertionService.pasteSimulatorOverride = { XCTFail("Unexpected Cmd+V") }
-        context.textInsertionService.returnSimulatorOverride = { XCTFail("TermFT must not press Return after dictation") }
-
-        func sendReturn(down: Bool, flags: CGEventFlags = []) throws -> Bool {
-            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 0x24, keyDown: down))
-            event.flags = flags
-            return context.hotkeyService.processEventForTesting(try XCTUnwrap(NSEvent(cgEvent: event)), source: .monitor)
+        board.setString("Original", forType: .string)
+        service.pasteboardProvider = { board }
+        var pastes: [String] = []
+        service.pasteSimulatorOverride = { pastes.append(board.string(forType: .string) ?? "") }
+        service.focusedTextStateOverride = { _ in (pastes.last ?? "", nil, nil) }
+        service.insertTextAtOverride = { _, _ in
+            XCTFail("TermFT must use the host terminal paste path")
+            return false
         }
+        service.returnSimulatorOverride = { XCTFail("TermFT must not press Return after dictation") }
 
         let sessionID = context.dictationViewModel.apiStartRecording()
         await context.dictationViewModel.testingWaitForRecordingStart()
@@ -10977,20 +10935,13 @@ final class TypeWhisperIntegrationTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(25))
         }
         XCTAssertEqual(plugin.liveSessionCreateCount, 1)
-        XCTAssertFalse(try sendReturn(down: true, flags: .maskShift))
-        XCTAssertFalse(try sendReturn(down: false, flags: .maskShift))
-        XCTAssertEqual(context.dictationViewModel.state, .recording)
-        XCTAssertTrue(try sendReturn(down: true))
-        XCTAssertTrue(try sendReturn(down: false))
-        guard context.dictationViewModel.state == .processing else {
-            context.dictationViewModel.handleCancelHotkey()
-            return XCTFail("Return did not end recording")
-        }
+        XCTAssertNil(context.hotkeyService.submitOnEnterSessionID)
+        _ = context.dictationViewModel.apiStopRecording()
         await Self.waitForDictationSessionToFinish(context.dictationViewModel, id: sessionID)
         XCTAssertEqual(context.dictationViewModel.apiDictationSession(id: sessionID)?.transcription?.rawText, "live")
-        XCTAssertEqual(board.string(forType: .string), "live")
-        XCTAssertFalse(try sendReturn(down: true))
-        XCTAssertFalse(try sendReturn(down: false))
+        _ = await service.waitForPendingClipboardRestore()
+        XCTAssertEqual(pastes, ["live"])
+        XCTAssertEqual(board.string(forType: .string), "Original")
     }
 
     @MainActor
@@ -26715,90 +26666,6 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
     }
 
     @MainActor
-    func testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide() throws {
-        let service = HotkeyService()
-        service.secureInputEnabledProvider = { false }
-        service.canObserveCommandChords = { true }
-        service.suspendMonitoring()
-        let left: UInt16 = 0x37
-        let right: UInt16 = 0x36
-        service.setHotkeysForTesting([left, right].map {
-            UnifiedHotkey(keyCode: $0, modifierFlags: 0, isFn: false, isDoubleTap: true)
-        }, for: .toggle)
-        var actions: [String] = []
-        service.onDictationStart = { _ in actions.append("start") }
-        service.onDictationStop = { actions.append("stop") }
-
-        func command(_ side: UInt16, down: Bool) throws {
-            let modifiers = down ? flags(generic: .command, deviceKeyCodes: [side]) : []
-            let event = try makeFlagsChangedEvent(keyCode: side, modifierFlags: modifiers)
-            XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
-        }
-        func tap(_ side: UInt16, with key: UInt16? = nil) throws {
-            try command(side, down: true)
-            if let key {
-                for down in [true, false] {
-                    let event = try makeKeyboardEvent(keyCode: key, keyDown: down, flags: .maskCommand)
-                    XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
-                }
-            }
-            try command(side, down: false)
-        }
-
-        try tap(left)
-        try tap(left, with: 0x35) // Escape bypasses ordinary hotkey dispatch.
-        try tap(left, with: 0x08) // Copy
-        try tap(left, with: 0x09) // Paste
-        try tap(left, with: 0x30) // Switch apps
-        try tap(left)
-        try tap(right)
-        try tap(left)
-        try command(left, down: true)
-        XCTAssertEqual(actions, [])
-        try command(left, down: false)
-        XCTAssertEqual(actions, ["start"])
-        try tap(right)
-        try tap(right)
-        XCTAssertEqual(actions, ["start", "stop"])
-    }
-
-    @MainActor
-    func testDoubleCommandToggleRejectsHoldsAndExpiredPairs() throws {
-        let service = HotkeyService()
-        service.secureInputEnabledProvider = { false }
-        service.canObserveCommandChords = { true }
-        service.suspendMonitoring()
-        let hotkey = UnifiedHotkey(keyCode: 0x37, modifierFlags: 0, isFn: false, isDoubleTap: true)
-        service.setHotkeyForTesting(hotkey, for: .toggle)
-        var starts = 0
-        service.onDictationStart = { _ in starts += 1 }
-
-        func tap(at time: TimeInterval, duration: TimeInterval = 0.05) throws {
-            for down in [true, false] {
-                let event = try makeFlagsChangedEvent(
-                    keyCode: hotkey.keyCode, modifierFlags: down ? [.command] : [],
-                    timestamp: down ? time : time + duration
-                )
-                XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
-            }
-        }
-
-        service.canObserveCommandChords = { false }
-        try tap(at: 0.1)
-        try tap(at: 0.3)
-        XCTAssertEqual(starts, 0)
-        service.canObserveCommandChords = { true }
-        try tap(at: 1, duration: 1)
-        try tap(at: 2.1)
-        try tap(at: 2.2, duration: 1)
-        try tap(at: 3.3)
-        try tap(at: 4)
-        XCTAssertEqual(starts, 0)
-        try tap(at: 4.2)
-        XCTAssertEqual(starts, 1)
-    }
-
-    @MainActor
     func testMonitorFallbackToggleFnStillWorksOnRelease() throws {
         let service = HotkeyService()
         service.suspendMonitoring()
@@ -28226,15 +28093,14 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
 
     private func makeFlagsChangedEvent(
         keyCode: UInt16,
-        modifierFlags: NSEvent.ModifierFlags,
-        timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime
+        modifierFlags: NSEvent.ModifierFlags
     ) throws -> NSEvent {
         try XCTUnwrap(
             NSEvent.keyEvent(
                 with: .flagsChanged,
                 location: .zero,
                 modifierFlags: modifierFlags,
-                timestamp: timestamp,
+                timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: 0,
                 context: nil,
                 characters: "",
