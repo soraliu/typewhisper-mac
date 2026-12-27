@@ -8402,6 +8402,48 @@ final class TypeWhisperIntegrationTests: XCTestCase {
     }
 
     @MainActor
+    func testDirectDictationNeverStagesTextOnTheClipboard() async throws {
+        let service = TextInsertionService()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("Original", forType: .string)
+        let changeCount = board.changeCount
+        let element = AXUIElementCreateSystemWide()
+        service.accessibilityGrantedOverride = true
+        service.captureActiveAppOverride = { ("iTerm2", "com.googlecode.iterm2", nil) }
+        service.focusedTextElementOverride = { element }
+        service.pasteboardProvider = { board }
+        service.pasteSimulatorOverride = { XCTFail("Unexpected Cmd+V") }
+        var value = ""
+        service.focusedTextStateOverride = { _ in (value, nil, NSRange(location: value.count, length: 0)) }
+        service.insertTextAtOverride = { _, text in value += text; return true }
+
+        let result = try await service.insertText("Hello", directOrCopy: true)
+        XCTAssertEqual(result, .insertedViaAccessibility)
+        XCTAssertEqual(value, "Hello")
+        XCTAssertEqual(board.changeCount, changeCount)
+    }
+
+    @MainActor
+    func testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText() async throws {
+        for missing in [true, false] {
+            let service = TextInsertionService()
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            service.accessibilityGrantedOverride = true
+            service.focusedTextElementOverride = { missing ? nil : AXUIElementCreateSystemWide() }
+            service.focusedTextStateOverride = { _ in ("", nil, NSRange(location: 0, length: 0)) }
+            service.insertTextAtOverride = { _, _ in false }
+            service.pasteboardProvider = { board }
+            service.pasteSimulatorOverride = { XCTFail("No blind paste") }
+
+            let result = try await service.insertText("Hello", preserveClipboard: true, directOrCopy: true)
+            XCTAssertEqual(result, .copiedToClipboard)
+            XCTAssertEqual(board.string(forType: .string), "Hello")
+        }
+    }
+
+    @MainActor
     func testTerminalBundleForcesSyntheticPasteInsteadOfDirectAccessibilityInsertion() async throws {
         // cmux accepts AX writes but updates AXValue only after the terminal redraws, so a
         // direct insertion looks unverified and the fallback paste would insert it again.

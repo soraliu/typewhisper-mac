@@ -13,3 +13,5 @@ Test Case '-[TypeWhisperTests.HotkeyServiceCompatibilityTests testDoubleCommandT
 Test Case '-[TypeWhisperTests.LivePreviewEngineResolutionTests testTermFTDoesNotSendDictationToSeparatePreviewEngine]' passed (0.000 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionFailureDoesNotRetryRecording]' passed (0.087 seconds).
 Test Case '-[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.000 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.007 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.004 seconds).

@@ -1921,7 +1921,8 @@ final class TextInsertionService {
         deferredClipboardRestore: DeferredClipboardRestore? = nil,
         awaitPasteVerification: Bool = false,
         detectMissedTextField: Bool = false,
-        deferMissedTextFieldDetection: Bool = false
+        deferMissedTextFieldDetection: Bool = false,
+        directOrCopy: Bool = false
     ) async throws -> InsertionResult {
         lastInsertionTiming = nil
         lastDeferredPasteVerification = nil
@@ -1976,10 +1977,10 @@ final class TextInsertionService {
         defer {
             if holdsAccessibilityVerification { isVerifyingAccessibilityInsertion = false }
         }
-        if preserveClipboard, !requiresPasteboardInsertion, !prefersSyntheticPaste,
+        if directOrCopy || (preserveClipboard && !requiresPasteboardInsertion && !prefersSyntheticPaste),
            let focusedElement = getFocusedTextElement(),
            !isHiddenTextInputProxy(focusedElement),
-           !processIgnoresAccessibilityInsertion(focusedElement, bundleIdentifier: bundleId) {
+           directOrCopy || !processIgnoresAccessibilityInsertion(focusedElement, bundleIdentifier: bundleId) {
             isVerifyingAccessibilityInsertion = true
             holdsAccessibilityVerification = true
             if let accessibilityInsertionTiming = await insertTextAtAndVerifyChange(
@@ -2003,6 +2004,13 @@ final class TextInsertionService {
 
         // A cancelled insertion must not paste text its AX write may have inserted already.
         try Task.checkCancellation()
+        if directOrCopy {
+            return copyTextForManualPaste(
+                text,
+                outputFormat: outputFormat,
+                deferredClipboardRestore: deferredClipboardRestore
+            )
+        }
 
         let pasteboard = pasteboardProvider()
         // Resolve an earlier restore before touching the clipboard so this insertion never
