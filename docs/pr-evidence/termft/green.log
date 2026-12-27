@@ -15,3 +15,4 @@ Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTLiveSessionF
 Test Case '-[SUTTests.HotkeyServiceCompatibilityTests testDoubleCommandToggleRejectsHoldsAndExpiredPairs]' passed (0.000 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationCopiesOnlyWhenTheFieldCannotReceiveText]' passed (0.007 seconds).
 Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testDirectDictationNeverStagesTextOnTheClipboard]' passed (0.004 seconds).
+Test Case '-[TypeWhisperTests.TypeWhisperIntegrationTests testTermFTReturnStopsWithoutSubmitting]' passed (0.127 seconds).

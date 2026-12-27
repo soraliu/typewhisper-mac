@@ -10947,19 +10947,53 @@ final class TypeWhisperIntegrationTests: XCTestCase {
     }
 
     @MainActor
-    private func checkHiddenLiveFailure(providerId: String, expectBatch: Bool) async throws {
+    func testTermFTReturnStopsWithoutSubmitting() async throws {
         let appSupportDirectory = try TestSupport.makeTemporaryDirectory()
-        var dictationContext: DictationContext?
-        defer {
-            dictationContext = nil
-            TestSupport.remove(appSupportDirectory)
+        defer { TestSupport.remove(appSupportDirectory) }
+        let context = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
+        let plugin = configureLiveRecording(context, providerId: "termft", directory: appSupportDirectory)
+        context.textInsertionService.focusedTextElementOverride = { nil }
+        context.textInsertionService.pasteVerificationAttempts = 0
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        context.textInsertionService.pasteboardProvider = { board }
+        context.textInsertionService.pasteSimulatorOverride = { XCTFail("Unexpected Cmd+V") }
+        context.textInsertionService.returnSimulatorOverride = { XCTFail("TermFT must not press Return after dictation") }
+
+        func sendReturn(down: Bool, flags: CGEventFlags = []) throws -> Bool {
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: 0x24, keyDown: down))
+            event.flags = flags
+            return context.hotkeyService.processEventForTesting(try XCTUnwrap(NSEvent(cgEvent: event)), source: .monitor)
         }
 
-        dictationContext = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
-        let context = try XCTUnwrap(dictationContext)
+        let sessionID = context.dictationViewModel.apiStartRecording()
+        await context.dictationViewModel.testingWaitForRecordingStart()
+        for _ in 0..<20 where plugin.liveSessionCreateCount == 0 {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertEqual(plugin.liveSessionCreateCount, 1)
+        XCTAssertFalse(try sendReturn(down: true, flags: .maskShift))
+        XCTAssertFalse(try sendReturn(down: false, flags: .maskShift))
+        XCTAssertEqual(context.dictationViewModel.state, .recording)
+        XCTAssertTrue(try sendReturn(down: true))
+        XCTAssertTrue(try sendReturn(down: false))
+        guard context.dictationViewModel.state == .processing else {
+            context.dictationViewModel.handleCancelHotkey()
+            return XCTFail("Return did not end recording")
+        }
+        await Self.waitForDictationSessionToFinish(context.dictationViewModel, id: sessionID)
+        XCTAssertEqual(context.dictationViewModel.apiDictationSession(id: sessionID)?.transcription?.rawText, "live")
+        XCTAssertEqual(board.string(forType: .string), "live")
+        XCTAssertFalse(try sendReturn(down: true))
+        XCTAssertFalse(try sendReturn(down: false))
+    }
+
+    @MainActor
+    private func configureLiveRecording(
+        _ context: DictationContext, providerId: String, directory: URL
+    ) -> MockLiveDictationPlugin {
         let livePlugin = MockLiveDictationPlugin()
         livePlugin.providerId = providerId
-        livePlugin.failsFinalization = true
         PluginManager.shared.loadedPlugins.append(LoadedPlugin(
             manifest: PluginManifest(
                 id: "com.typewhisper.mock.live-dictation",
@@ -10970,13 +11004,10 @@ final class TypeWhisperIntegrationTests: XCTestCase {
             ),
             instance: livePlugin,
             bundle: Bundle.main,
-            sourceURL: appSupportDirectory,
+            sourceURL: directory,
             isEnabled: true
         ))
         context.modelManager.selectProvider(livePlugin.providerId)
-        let originalPreviewEnabled = context.dictationViewModel.indicatorTranscriptPreviewEnabled
-        defer { context.dictationViewModel.indicatorTranscriptPreviewEnabled = originalPreviewEnabled }
-        context.dictationViewModel.indicatorTranscriptPreviewEnabled = false
         let pasteboard = NSPasteboard.withUniqueName()
         context.textInsertionService.pasteboardProvider = { pasteboard }
         context.textInsertionService.captureActiveAppOverride = {
@@ -10991,6 +11022,25 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         context.audioRecordingService.stopRecordingOverride = { _ in
             Array(repeating: 0.25, count: Int(AudioRecordingService.targetSampleRate))
         }
+        return livePlugin
+    }
+
+    @MainActor
+    private func checkHiddenLiveFailure(providerId: String, expectBatch: Bool) async throws {
+        let appSupportDirectory = try TestSupport.makeTemporaryDirectory()
+        var dictationContext: DictationContext?
+        defer {
+            dictationContext = nil
+            TestSupport.remove(appSupportDirectory)
+        }
+
+        dictationContext = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
+        let context = try XCTUnwrap(dictationContext)
+        let livePlugin = configureLiveRecording(context, providerId: providerId, directory: appSupportDirectory)
+        livePlugin.failsFinalization = true
+        let originalPreviewEnabled = context.dictationViewModel.indicatorTranscriptPreviewEnabled
+        defer { context.dictationViewModel.indicatorTranscriptPreviewEnabled = originalPreviewEnabled }
+        context.dictationViewModel.indicatorTranscriptPreviewEnabled = false
 
         let sessionID = context.dictationViewModel.apiStartRecording()
         await context.dictationViewModel.testingWaitForRecordingStart()
