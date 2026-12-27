@@ -314,6 +314,7 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
     /// The clock behind the hybrid threshold; tests replace it to control elapsed time.
     var now: () -> Date = Date.init
     private var keyDownTime: Date?
+    private var lastNonModifierPress: TimeInterval = 0
     private var isActive = false
     private var activeSlotType: HotkeySlotType?
     private var activeGlobalHotkey: UnifiedHotkey?
@@ -356,6 +357,8 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
         var fnComboKeyPressed = false
         var modifierWasDown = false
         var lastDownTimestamp: TimeInterval?
+        var lastCommandEvent: TimeInterval?
+        var lastCommandRelease: TimeInterval?
         var keyWasDown = false
         var mouseButtonWasDown = false
         // Double-tap tracking
@@ -367,6 +370,8 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
             fnComboKeyPressed = false
             modifierWasDown = false
             lastDownTimestamp = nil
+            lastCommandEvent = nil
+            lastCommandRelease = nil
             keyWasDown = false
             mouseButtonWasDown = false
             lastTapUpTime = nil
@@ -2267,6 +2272,10 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
             == TextInsertionService.simulatedClipboardShortcutEventMarker {
             return false
         }
+        // Escape and Return can bypass the slots but still interrupt a double Command.
+        if event.type == .keyDown || event.type == .otherMouseDown {
+            lastNonModifierPress = max(lastNonModifierPress, event.timestamp)
+        }
         if passesToIndicatorMenu(event) {
             return false
         }
@@ -2344,6 +2353,13 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
                 if dictationHotkeysPaused, slotType.startsDictation {
                     state.resetTransientState()
                     states[index] = state
+                    continue
+                }
+                if slotType == .toggle, hotkey.isDoubleTap, hotkey.kind == .modifierOnly,
+                   Self.modifierFlagForKeyCode(hotkey.keyCode) == .command {
+                    if doubleCommandCompleted(event, keyCode: hotkey.keyCode, state: &states[index]) {
+                        dispatchGlobalMatch(slotType: slotType, hotkey: hotkey, keyDown: true, keyUp: false, source: source)
+                    }
                     continue
                 }
                 // A double-tap Fn shortcut of an action fires on its second tap, not on the first press.
@@ -2508,6 +2524,38 @@ final class HotkeyService: ObservableObject, @unchecked Sendable {
         }
 
         return shouldSuppress
+    }
+
+    // Only release proves that the second Command was not the start of a shortcut.
+    // Pass both presses through so macOS still sees the modifier for copy, paste and app switching.
+    private func doubleCommandCompleted(_ event: NSEvent, keyCode: UInt16, state: inout SlotState) -> Bool {
+        guard event.type == .flagsChanged else { return false }
+        // A compatibility monitor can deliver a delayed copy of the same physical event.
+        if let last = state.lastCommandEvent, event.timestamp <= last { return false }
+        state.lastCommandEvent = event.timestamp
+        guard event.keyCode == keyCode,
+              event.modifierFlags.isDisjoint(with: [.control, .option, .shift, .function]),
+              Self.modifierKeyCodes(from: event.modifierFlags).isSubset(of: [keyCode]) else {
+            state.lastDownTimestamp = nil
+            state.lastCommandRelease = nil
+            return false
+        }
+        if event.modifierFlags.contains(.command) {
+            state.lastDownTimestamp = event.timestamp
+            return false
+        }
+        guard let down = state.lastDownTimestamp else { return false }
+        state.lastDownTimestamp = nil
+        guard down > lastNonModifierPress, event.timestamp - down < Self.doubleTapThreshold else {
+            state.lastCommandRelease = nil
+            return false
+        }
+        if let first = state.lastCommandRelease, first > lastNonModifierPress, down - first < Self.doubleTapThreshold {
+            state.lastCommandRelease = nil
+            return true
+        }
+        state.lastCommandRelease = event.timestamp
+        return false
     }
 
     private func shouldSuppressGlobalMatch(
