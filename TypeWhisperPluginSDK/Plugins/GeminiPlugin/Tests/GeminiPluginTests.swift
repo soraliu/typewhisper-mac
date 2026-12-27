@@ -1010,7 +1010,7 @@ final class GeminiPluginTests: XCTestCase {
         PluginHTTPClientTestHarness.configure { _ in session }
 
         // A live preview the dictation's stop cancelled before its request started.
-        let transcription = Task {
+        let transcription = Task { @Sendable in
             withUnsafeCurrentTask { $0?.cancel() }
             return try await plugin.transcribe(
                 audio: Self.audio(), language: "en", translate: false, prompt: nil
