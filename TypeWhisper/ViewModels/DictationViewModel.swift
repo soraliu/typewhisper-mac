@@ -1751,8 +1751,15 @@ final class DictationViewModel: ObservableObject {
 
     /// The stop policy of a stop that transcribes the recording. Key stops add the release
     /// tail; API and silence stops do not, since nobody spoke right up to them.
-    nonisolated static func finalizingStopPolicy(capturesReleaseTail: Bool) -> AudioRecordingService.StopPolicy {
-        .finalizeShortSpeech(releaseTail: capturesReleaseTail ? .hotkeyStop : nil)
+    nonisolated static func finalizingStopPolicy(capturesReleaseTail: Bool, providerId: String? = nil) -> AudioRecordingService.StopPolicy {
+        guard capturesReleaseTail else { return .finalizeShortSpeech() }
+        var tail = AudioRecordingService.ReleaseTail.hotkeyStop
+        if providerId == StreamingHandler.termFTProviderID {
+            // Allow up to two 20 ms frames for in-flight speech.
+            tail.maxDuration = 0.04
+            tail.quietDuration = 0.04
+        }
+        return .finalizeShortSpeech(releaseTail: tail)
     }
 
     static func bluetoothStopBehavior(
@@ -3304,7 +3311,9 @@ final class DictationViewModel: ObservableObject {
         let streamingPreviewWasHidden = lastStreamingPreviewHidden || hiddenLiveSessionWasDeferred
         lastStreamingPreviewHidden = false
         stopRecordingTimer()
-        let stopPolicy = Self.finalizingStopPolicy(capturesReleaseTail: capturesReleaseTail)
+        let recordingProviderId = streamingParams?.engineOverrideId ?? streamingParams?.providerId
+            ?? effectiveEngineOverrideId ?? modelManager.selectedProviderId
+        let stopPolicy = Self.finalizingStopPolicy(capturesReleaseTail: capturesReleaseTail, providerId: recordingProviderId)
         var samples = await audioRecordingService.stopRecording(
             policy: stopPolicy,
             bluetoothBehavior: bluetoothStopBehavior
@@ -3375,6 +3384,7 @@ final class DictationViewModel: ObservableObject {
         let peakLevel = audioRecordingService.peakRawAudioLevel
         updateLatencyTrace(sessionID: sessionID) { $0.recordingSeconds = rawDuration }
         if previewFollowedDictationEngine,
+           recordingProviderId != StreamingHandler.termFTProviderID,
            !streamingPreviewWasHidden,
            !liveSessionFailed,
            !hasConfirmedTranscriptionResultText(liveSessionResult),
@@ -3577,6 +3587,16 @@ final class DictationViewModel: ObservableObject {
                         ),
                         usedRecoveryFallback: false
                     )
+                } else if recordingProviderId == StreamingHandler.termFTProviderID || primaryEngineId == StreamingHandler.termFTProviderID {
+                    // Never hand a failed stream to the batch, hedge or recovery engines.
+                    throw TranscriptionEngineError.transcriptionFailed(localizedAppText(
+                        "TermFT live transcription failed. Check the connection.",
+                        de: "Die TermFT-Live-Transkription ist fehlgeschlagen. Prüfe die Verbindung.",
+                        ja: "TermFT のリアルタイム文字起こしに失敗しました。接続を確認してください。",
+                        zh: "TermFT 实时识别失败，请检查连接。",
+                        es: "Falló la transcripción en directo de TermFT. Comprueba la conexión.",
+                        ru: "Не удалось выполнить потоковую транскрипцию TermFT. Проверьте подключение."
+                    ))
                 } else {
                     let termsPrompt = dictionaryService.getTermsForPrompt(
                         providerId: dictionaryProviderId,
@@ -5374,7 +5394,9 @@ final class DictationViewModel: ObservableObject {
         guard let preferred = preferredPreviewEngineId, !preferred.isEmpty else {
             return .followsDictationEngine
         }
-        if preferred == (dictationEngineOverrideId ?? selectedProviderId) {
+        let dictationEngineId = dictationEngineOverrideId ?? selectedProviderId
+        // A saved cloud preview must not receive audio intended only for TermFT.
+        if dictationEngineId == StreamingHandler.termFTProviderID || preferred == dictationEngineId {
             // Follow the effective dictation model, which a workflow may override
             // even when this provider's default model cannot produce previews.
             return .followsDictationEngine

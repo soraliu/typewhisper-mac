@@ -56,6 +56,18 @@ final class LivePreviewEngineResolutionTests: XCTestCase {
         )
     }
 
+    func testTermFTDoesNotSendDictationToSeparatePreviewEngine() {
+        XCTAssertEqual(
+            DictationViewModel.resolvePreviewEngine(
+                preferredPreviewEngineId: "cloud",
+                dictationEngineOverrideId: "termft",
+                selectedProviderId: "other",
+                isEngineAvailable: { _ in true }
+            ),
+            .followsDictationEngine
+        )
+    }
+
     func testDistinctAvailablePreferenceWins() {
         XCTAssertEqual(
             DictationViewModel.resolvePreviewEngine(

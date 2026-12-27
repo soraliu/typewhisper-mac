@@ -1018,7 +1018,7 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         static var pluginId: String { "com.typewhisper.mock.live-dictation" }
         static var pluginName: String { "Mock Live Dictation" }
 
-        var providerId: String { "mock-live-dictation" }
+        var providerId = "mock-live-dictation"
         var providerDisplayName: String { "Mock Live Dictation" }
         var isConfigured: Bool { true }
         var transcriptionModels: [PluginModelInfo] { [PluginModelInfo(id: "live", displayName: "Live")] }
@@ -10896,6 +10896,16 @@ final class TypeWhisperIntegrationTests: XCTestCase {
 
     @MainActor
     func testHiddenLiveSessionFinalizationFailureTranscribesFullRecording() async throws {
+        try await checkHiddenLiveFailure(providerId: "mock-live-dictation", expectBatch: true)
+    }
+
+    @MainActor
+    func testTermFTLiveSessionFailureDoesNotRetryRecording() async throws {
+        try await checkHiddenLiveFailure(providerId: "termft", expectBatch: false)
+    }
+
+    @MainActor
+    private func checkHiddenLiveFailure(providerId: String, expectBatch: Bool) async throws {
         let appSupportDirectory = try TestSupport.makeTemporaryDirectory()
         var dictationContext: DictationContext?
         defer {
@@ -10906,6 +10916,7 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         dictationContext = Self.makeDictationContext(appSupportDirectory: appSupportDirectory)
         let context = try XCTUnwrap(dictationContext)
         let livePlugin = MockLiveDictationPlugin()
+        livePlugin.providerId = providerId
         livePlugin.failsFinalization = true
         PluginManager.shared.loadedPlugins.append(LoadedPlugin(
             manifest: PluginManifest(
@@ -10951,8 +10962,16 @@ final class TypeWhisperIntegrationTests: XCTestCase {
         await Self.waitForDictationSessionToFinish(context.dictationViewModel, id: sessionID)
 
         let session = try XCTUnwrap(context.dictationViewModel.apiDictationSession(id: sessionID))
-        XCTAssertEqual(session.status, .completed)
-        XCTAssertEqual(session.transcription?.rawText, "batch")
+        if expectBatch {
+            XCTAssertEqual(session.status, .completed)
+            XCTAssertEqual(session.transcription?.rawText, "batch")
+        } else {
+            XCTAssertEqual(session.status, .failed)
+            XCTAssertTrue(session.error?.contains("TermFT") == true)
+            XCTAssertNil(session.transcription)
+            XCTAssertTrue(livePlugin.lastBatchTranscriptionSamples.isEmpty)
+            XCTAssertEqual(livePlugin.liveSessionCancelCount, 1)
+        }
     }
 
     @MainActor
@@ -26599,6 +26618,90 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
     }
 
     @MainActor
+    func testDoubleCommandToggleRequiresTwoCleanTapsOnTheSameSide() throws {
+        let service = HotkeyService()
+        service.secureInputEnabledProvider = { false }
+        service.canObserveCommandChords = { true }
+        service.suspendMonitoring()
+        let left: UInt16 = 0x37
+        let right: UInt16 = 0x36
+        service.setHotkeysForTesting([left, right].map {
+            UnifiedHotkey(keyCode: $0, modifierFlags: 0, isFn: false, isDoubleTap: true)
+        }, for: .toggle)
+        var actions: [String] = []
+        service.onDictationStart = { _ in actions.append("start") }
+        service.onDictationStop = { actions.append("stop") }
+
+        func command(_ side: UInt16, down: Bool) throws {
+            let modifiers = down ? flags(generic: .command, deviceKeyCodes: [side]) : []
+            let event = try makeFlagsChangedEvent(keyCode: side, modifierFlags: modifiers)
+            XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
+        }
+        func tap(_ side: UInt16, with key: UInt16? = nil) throws {
+            try command(side, down: true)
+            if let key {
+                for down in [true, false] {
+                    let event = try makeKeyboardEvent(keyCode: key, keyDown: down, flags: .maskCommand)
+                    XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
+                }
+            }
+            try command(side, down: false)
+        }
+
+        try tap(left)
+        try tap(left, with: 0x35) // Escape bypasses ordinary hotkey dispatch.
+        try tap(left, with: 0x08) // Copy
+        try tap(left, with: 0x09) // Paste
+        try tap(left, with: 0x30) // Switch apps
+        try tap(left)
+        try tap(right)
+        try tap(left)
+        try command(left, down: true)
+        XCTAssertEqual(actions, [])
+        try command(left, down: false)
+        XCTAssertEqual(actions, ["start"])
+        try tap(right)
+        try tap(right)
+        XCTAssertEqual(actions, ["start", "stop"])
+    }
+
+    @MainActor
+    func testDoubleCommandToggleRejectsHoldsAndExpiredPairs() throws {
+        let service = HotkeyService()
+        service.secureInputEnabledProvider = { false }
+        service.canObserveCommandChords = { true }
+        service.suspendMonitoring()
+        let hotkey = UnifiedHotkey(keyCode: 0x37, modifierFlags: 0, isFn: false, isDoubleTap: true)
+        service.setHotkeyForTesting(hotkey, for: .toggle)
+        var starts = 0
+        service.onDictationStart = { _ in starts += 1 }
+
+        func tap(at time: TimeInterval, duration: TimeInterval = 0.05) throws {
+            for down in [true, false] {
+                let event = try makeFlagsChangedEvent(
+                    keyCode: hotkey.keyCode, modifierFlags: down ? [.command] : [],
+                    timestamp: down ? time : time + duration
+                )
+                XCTAssertFalse(service.processEventForTesting(event, source: .monitor))
+            }
+        }
+
+        service.canObserveCommandChords = { false }
+        try tap(at: 0.1)
+        try tap(at: 0.3)
+        XCTAssertEqual(starts, 0)
+        service.canObserveCommandChords = { true }
+        try tap(at: 1, duration: 1)
+        try tap(at: 2.1)
+        try tap(at: 2.2, duration: 1)
+        try tap(at: 3.3)
+        try tap(at: 4)
+        XCTAssertEqual(starts, 0)
+        try tap(at: 4.2)
+        XCTAssertEqual(starts, 1)
+    }
+
+    @MainActor
     func testMonitorFallbackToggleFnStillWorksOnRelease() throws {
         let service = HotkeyService()
         service.suspendMonitoring()
@@ -28026,14 +28129,15 @@ final class HotkeyServiceCompatibilityTests: XCTestCase {
 
     private func makeFlagsChangedEvent(
         keyCode: UInt16,
-        modifierFlags: NSEvent.ModifierFlags
+        modifierFlags: NSEvent.ModifierFlags,
+        timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) throws -> NSEvent {
         try XCTUnwrap(
             NSEvent.keyEvent(
                 with: .flagsChanged,
                 location: .zero,
                 modifierFlags: modifierFlags,
-                timestamp: ProcessInfo.processInfo.systemUptime,
+                timestamp: timestamp,
                 windowNumber: 0,
                 context: nil,
                 characters: "",

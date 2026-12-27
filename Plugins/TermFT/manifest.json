@@ -1,0 +1,17 @@
+{
+    "id": "com.soraliu.termft",
+    "name": "TermFT",
+    "version": "1.0.0",
+    "minHostVersion": "1.8.0",
+    "sdkCompatibilityVersion": "v1",
+    "minOSVersion": "14.0",
+    "supportedArchitectures": ["arm64"],
+    "author": "soraliu",
+    "description": "Stream dictation and transcribe files using a configured TermFT HTTPS server.",
+    "category": "transcription",
+    "capabilities": ["live-dictation", "default-spoken-language"],
+    "iconSystemName": "waveform",
+    "principalClass": "TermFTPlugin",
+    "requiresAPIKey": true,
+    "locality": "configurable"
+}

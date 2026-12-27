@@ -47,7 +47,12 @@ final class StreamingHandler: @unchecked Sendable {
         var sessionGeneration: UInt64 = 0
     }
 
-    private static let liveSessionPollInterval: Duration = .milliseconds(350)
+    static let termFTProviderID = "termft"
+
+    static func liveSessionPollInterval(providerId: String) -> Duration {
+        providerId == termFTProviderID ? .milliseconds(20) : .milliseconds(350)
+    }
+
     private static let fallbackPollInterval: Duration = .seconds(3)
     private static let fallbackPreviewWindowDuration: TimeInterval = 10
     private static let livePreviewSampleRate: Double = 16_000
@@ -223,7 +228,7 @@ final class StreamingHandler: @unchecked Sendable {
                 ) {
                     logger.info("Live transcript preview using live session providerId=\(handle.providerId, privacy: .public)")
                     self.sharedState.withLock { $0.liveSessionHandle = handle }
-                    await self.runLiveSessionLoop(sessionGeneration: sessionGeneration, stateCheck: stateCheck)
+                    await self.runLiveSessionLoop(providerId: handle.providerId, sessionGeneration: sessionGeneration, stateCheck: stateCheck)
                     return
                 }
 
@@ -294,7 +299,7 @@ final class StreamingHandler: @unchecked Sendable {
         // A session missing audio must not produce the final text, and its preview
         // stopped growing when the audio stopped arriving.
         if sharedState.withLock({ $0.liveSessionAppendFailed }) {
-            logger.info("Live session lost audio during recording, transcribing the full recording")
+            logger.info("Live session lost audio during recording")
             await modelManager.cancelLiveTranscriptionSession(handle)
             clearStreamingState(notifyStreamingStopped: true)
             return .failed
@@ -337,7 +342,7 @@ final class StreamingHandler: @unchecked Sendable {
                 task: task,
                 normalizeNumbers: normalizeNumbers
             ) {
-                logger.warning("Live session returned no text for the last \(String(format: "%.1f", unansweredSpeechDuration), privacy: .public)s of speech, transcribing the full recording [resultTextLength=\(result.text.count, privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
+                logger.warning("Live session returned no text for the last \(String(format: "%.1f", unansweredSpeechDuration), privacy: .public)s of speech [resultTextLength=\(result.text.count, privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
                 clearStreamingState(notifyStreamingStopped: true)
                 return .failed
             }
@@ -348,7 +353,7 @@ final class StreamingHandler: @unchecked Sendable {
                    final: result.text.trimmingCharacters(in: .whitespacesAndNewlines),
                    preview: stablePreviewBeforeFinish.trimmingCharacters(in: .whitespacesAndNewlines)
                ) {
-                logger.warning("Live session replaced a much longer preview at the end, transcribing the full recording [resultTextLength=\(result.text.count, privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
+                logger.warning("Live session replaced a much longer preview at the end [resultTextLength=\(result.text.count, privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
                 clearStreamingState(notifyStreamingStopped: true)
                 return .failed
             }
@@ -364,7 +369,7 @@ final class StreamingHandler: @unchecked Sendable {
             return .finished(finalResult)
         } catch {
             // The tail or the provider's final words may be missing from the preview.
-            logger.warning("Finalizing live transcription failed, transcribing the full recording: \(error.localizedDescription, privacy: .public) [flushedTailSamples=\(String(describing: delta.samples.count), privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
+            logger.warning("Finalizing live transcription failed: \(error.localizedDescription, privacy: .public) [flushedTailSamples=\(String(describing: delta.samples.count), privacy: .public), elapsedMs=\(elapsedMs(), privacy: .public)]")
             await modelManager.cancelLiveTranscriptionSession(handle)
             clearStreamingState(notifyStreamingStopped: true)
             return .failed
@@ -492,6 +497,7 @@ final class StreamingHandler: @unchecked Sendable {
     }
 
     private func runLiveSessionLoop(
+        providerId: String,
         sessionGeneration: UInt64,
         stateCheck: @escaping @MainActor @Sendable () -> Bool
     ) async {
@@ -513,7 +519,7 @@ final class StreamingHandler: @unchecked Sendable {
                 }
             }
 
-            try? await Task.sleep(for: Self.liveSessionPollInterval)
+            try? await Task.sleep(for: Self.liveSessionPollInterval(providerId: providerId))
         }
     }
 

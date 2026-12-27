@@ -910,7 +910,7 @@ final class RemoteLinkTests: XCTestCase {
         let invitation = try XCTUnwrap(server.pairingInvitation)
 
         let squatterID = UUID().uuidString
-        let squatter = Task {
+        let squatter = Task { @Sendable in
             try await Self.pair(endpoint: endpoint, deviceID: squatterID, replyTimeout: 10)
         }
         for _ in 0..<100 where !codeRequestArrived.get() {

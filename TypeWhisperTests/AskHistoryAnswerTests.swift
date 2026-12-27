@@ -258,7 +258,9 @@ final class AskHistoryTestEnvironment {
                 forKey: UserDefaultsKeys.llmFallbackPriorityList
             )
         }
-        return PromptProcessingService(userDefaults: defaults)
+        let service = PromptProcessingService(userDefaults: defaults)
+        service.testingSetAppleIntelligenceProvider(nil)
+        return service
     }
 
     func cleanUp() {

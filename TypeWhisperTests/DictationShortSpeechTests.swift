@@ -452,6 +452,22 @@ final class DictationShortSpeechTests: XCTestCase {
         XCTAssertEqual(Tail.unboostedSpeechFloor(gain: 0.5, noiseFloorRMS: 0.0015), 0.004, accuracy: 0.00001)
     }
 
+    func testTermFTDeliveryInterval() {
+        XCTAssertEqual(StreamingHandler.liveSessionPollInterval(providerId: "termft"), .milliseconds(20))
+        XCTAssertEqual(StreamingHandler.liveSessionPollInterval(providerId: "other"), .milliseconds(350))
+    }
+
+    func testTermFTStopPolicy() throws {
+        let stop = DictationViewModel.finalizingStopPolicy(capturesReleaseTail: true, providerId: "termft")
+        let tail = try XCTUnwrap(stop.releaseTail)
+        XCTAssertEqual(tail.maxDuration, 0.04)
+        XCTAssertEqual(tail.quietSampleCount, 640)
+        XCTAssertTrue(tail.isSettled(trailingSamples: ArraySlice(repeating: 0, count: 640)))
+        XCTAssertFalse(tail.isSettled(trailingSamples: ArraySlice(repeating: 0.1, count: 640)))
+        XCTAssertNil(DictationViewModel.finalizingStopPolicy(capturesReleaseTail: false, providerId: "termft").releaseTail)
+        XCTAssertEqual(DictationViewModel.finalizingStopPolicy(capturesReleaseTail: true, providerId: "other").releaseTail, .hotkeyStop)
+    }
+
     func testFinalizingStopPolicy_addsTheReleaseTailOnlyForKeyStops() {
         let keyStop = DictationViewModel.finalizingStopPolicy(capturesReleaseTail: true)
         XCTAssertEqual(keyStop.releaseTail, .hotkeyStop)
